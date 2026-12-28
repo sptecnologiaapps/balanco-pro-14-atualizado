@@ -17,7 +17,7 @@
   function voiceMatches(query){
     const q=normalizeText(query);
     if(!q||typeof db==='undefined'||!db.products)return [];
-    if(window.AlterdataBarcodes){const api=window.AlterdataBarcodes;const hits=api.exact(query);if(hits.length)return hits;if(api.digits(query).length>=12)return [];}
+    if(window.AlterdataBarcodes){const api=window.AlterdataBarcodes;const hits=api.exact(query);if(hits.length)return hits;if(api.digits(query).length>=11)return [];}
     const tokens=q.split(/\s+/).filter(Boolean);
     return Object.values(db.products)
       .map(p=>{
@@ -74,7 +74,7 @@
         box.innerHTML='<div style="padding:14px;border:1px solid #cfe4e1;border-radius:14px;background:#f5fbfa">'+
           '<div class="muted" style="margin-bottom:4px">Produto encontrado pelo código informado</div>'+
           '<b style="font-size:18px">'+escapeHtml(p.name||'Produto')+'</b><br>'+
-          '<span class="muted">Código interno: '+escapeHtml(p.code||'—')+' • Alterdata: '+escapeHtml(p.altCode||'—')+'</span>'+
+          '<span class="muted">Código interno: '+escapeHtml(p.code||'—')+' • Código de barras: '+escapeHtml(window.AlterdataBarcodes?.barcodeLabel(p)||'Não vinculado')+'</span>'+
           '<button class="primary" id="confirmExactProduct" style="display:block;width:100%;font-size:18px;padding:16px;margin-top:14px">✅ CONFIRMAR PRODUTO</button>'+
           '</div>';
         const confirmBtn=document.getElementById('confirmExactProduct');
