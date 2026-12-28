@@ -34,10 +34,13 @@
    return {rows,owners,invalid,count};
  }
  const aliases=p=>Array.isArray(p?.alterdataBarcodes)?p.alterdataBarcodes.map(str).filter(valid):[];
+ const emptyPlaceholder=(database,key,p)=>p?.name==='Produto não cadastrado'&&!str(p.altCode)&&!str(p.alterdataCode)&&p.stock==null&&!Object.hasOwn(database.counts||{},key)&&!(database.history||[]).some(h=>str(h.code)===key);
  function exact(query){
    const q=str(query).toLowerCase(), d=digits(q);
    if(!q)return [];
-   return Object.values(db.products||{}).filter(p=>[p.code,p.altCode,p.alterdataCode].some(x=>str(x).toLowerCase()===q||(d&&str(x)===d))||aliases(p).includes(d));
+   const hits=Object.entries(db.products||{}).filter(([key,p])=>[p.code,p.altCode,p.alterdataCode].some(x=>str(x).toLowerCase()===q||(d&&str(x)===d))||aliases(p).includes(d));
+   const real=hits.filter(([key,p])=>!emptyPlaceholder(db,key,p));
+   return (real.length?real:hits).map(([key,p])=>p);
  }
  function plan(parsed, database){
    const active=database.products||{}, archived=database.archivedProducts||{};
@@ -45,7 +48,7 @@
    const put=(m,id,key)=>{if(!id)return;if(!m.has(id))m.set(id,new Set());m.get(id).add(key)};
    for(const [key,p] of Object.entries(active)){
      for(const id of [key,p.code,p.alterdataCode])put(ids,str(id),key);
-     for(const b of [key,p.code,p.altCode,p.alterdataCode])put(occupied,str(b),key);
+     if(!emptyPlaceholder(database,key,p))for(const b of [key,p.code,p.altCode,p.alterdataCode])put(occupied,str(b),key);
    }
    const proposals=new Map(), pending=new Set(), skipped=new Set(), conflicts=new Set();
    let missing=0, archivedCount=0;
@@ -90,6 +93,7 @@
    if(hits.length>1){toast('Código de barras associado a mais de um produto. Pesquise pelo código interno.');return;}
    const c=str(v);
    if(hits.length===1){
+     if(digits(c).length>=12&&emptyPlaceholder(db,str(hits[0].code),hits[0])){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
      const now=Date.now();
      if(c!==lastCode||now-lastAt>=1500){lastCode=c;lastAt=now;scanBeep();addCount(hits[0].code,hits[0]);}
      return;
