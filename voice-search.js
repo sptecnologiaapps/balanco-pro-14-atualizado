@@ -17,6 +17,7 @@
   function voiceMatches(query){
     const q=normalizeText(query);
     if(!q||typeof db==='undefined'||!db.products)return [];
+    if(window.AlterdataBarcodes){const api=window.AlterdataBarcodes;const hits=api.exact(query);if(hits.length)return hits;if(api.digits(query).length>=12)return [];}
     const tokens=q.split(/\s+/).filter(Boolean);
     return Object.values(db.products)
       .map(p=>{
@@ -63,7 +64,7 @@
       const input=document.getElementById('manualCode');
       const q=String(input?.value||'').trim();
       const list=Array.isArray(results)?results:[];
-      const exact=list.filter(p=>String(p?.code||'').trim()===q||String(p?.altCode||'').trim()===q);
+      const exact=window.AlterdataBarcodes?window.AlterdataBarcodes.exact(q):list.filter(p=>String(p?.code||'').trim()===q||String(p?.altCode||'').trim()===q);
 
       if(q&&exact.length===1){
         const p=exact[0];
@@ -285,3 +286,4 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',installEnhancements);
   else installEnhancements();
 })();
+
