@@ -89,13 +89,13 @@
  };
  const originalScan=registerScannedCode;
  registerScannedCode=function(v){
+   noteScannerSeen();
    const hits=exact(v);
    if(hits.length>1){toast('Código de barras associado a mais de um produto. Pesquise pelo código interno.');return;}
    const c=str(v);
    if(hits.length===1){
      if(digits(c).length>=12&&emptyPlaceholder(db,str(hits[0].code),hits[0])){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
-     const now=Date.now();
-     if(c!==lastCode||now-lastAt>=1500){lastCode=c;lastAt=now;scanBeep();addCount(hits[0].code,hits[0]);}
+     acceptScannerReading(c,hits[0]);
      return;
    }
    if(digits(c).length>=12){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
