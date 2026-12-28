@@ -40,12 +40,13 @@ jobs:
               s = s.replace(old_manual, new_manual)
 
           tags = [
-              '<script src="voice-search.js?v=ux-3"></script>',
+              '<script src="voice-search.js?v=ux-4"></script>',
               '<script src="confirm-quantity-fix.js?v=2"></script>',
               '<script src="archive-products.js?v=1"></script>',
-              '<script src="alterdata-import-v2.js?v=1"></script>',
+              '<script src="alterdata-import-v2.js?v=2"></script>',
               '<script src="firebase-diagnostics.js?v=2"></script>',
-              '<script src="voice-search-v2.js?v=1"></script>'
+              '<script src="voice-search-v2.js?v=2"></script>',
+              '<script src="alterdata-barcodes.js?v=1"></script>'
           ]
           for tag in tags:
               if tag not in s:
@@ -61,3 +62,4 @@ jobs:
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
+
