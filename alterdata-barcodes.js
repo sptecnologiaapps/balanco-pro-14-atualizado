@@ -34,11 +34,19 @@
    return {rows,owners,invalid,count};
  }
  const aliases=p=>Array.isArray(p?.alterdataBarcodes)?p.alterdataBarcodes.map(str).filter(valid):[];
+ // Apenas equivalências de códigos de barras; não remova zeros dos códigos internos.
+ const canonicalBarcode=v=>{const s=str(v);if(!/^\d{11,32}$/.test(s))return '';const c=s.replace(/^0+/,'');return c.length>=11&&c.length<=14?c:'';};
+ const barcodeLabel=p=>aliases(p).join(' / ')||'Não vinculado';
  const emptyPlaceholder=(database,key,p)=>p?.name==='Produto não cadastrado'&&!str(p.altCode)&&!str(p.alterdataCode)&&p.stock==null&&!Object.hasOwn(database.counts||{},key)&&!(database.history||[]).some(h=>str(h.code)===key);
  function exact(query){
    const q=str(query).toLowerCase(), d=digits(q);
    if(!q)return [];
-   const hits=Object.entries(db.products||{}).filter(([key,p])=>[p.code,p.altCode,p.alterdataCode].some(x=>str(x).toLowerCase()===q||(d&&str(x)===d))||aliases(p).includes(d));
+   const entries=Object.entries(db.products||{}), canonical=canonicalBarcode(d);
+   const direct=([key,p])=>[p.code,p.altCode,p.alterdataCode].some(x=>str(x).toLowerCase()===q||(d&&str(x)===d))||aliases(p).includes(d);
+   const equivalent=canonical?entries.filter(([key,p])=>aliases(p).some(b=>canonicalBarcode(b)===canonical)):[];
+   const eqKeys=new Set(equivalent.map(([key])=>key));
+   const hits=entries.filter(e=>direct(e)||eqKeys.has(e[0])||(eqKeys.size&&canonical&&[e[0],e[1].code,e[1].altCode,e[1].alterdataCode].some(x=>canonicalBarcode(x)===canonical)));
+   // Se forem dois produtos diferentes, retorne ambos; a câmera não registra automaticamente.
    const real=hits.filter(([key,p])=>!emptyPlaceholder(db,key,p));
    return (real.length?real:hits).map(([key,p])=>p);
  }
@@ -77,14 +85,14 @@
    }
    return {updates,missing,archivedCount,skipped:skipped.size,conflicts:conflicts.size,invalid:parsed.invalid,codes:[...updates.values()].reduce((n,v)=>n+v.length,0)};
  }
- const app={parse,plan,exact,digits};
+ const app={parse,plan,exact,digits,barcodeLabel,canonicalBarcode};
  window.AlterdataBarcodes=app;
  const originalFind=findProducts;
  findProducts=function(q){
    const hits=exact(q);
    if(hits.length)return hits.slice(0,12);
    const d=digits(q);
-   if(d&&d.length>=12)return [];
+   if(d&&d.length>=11)return [];
    return originalFind(q);
  };
  const originalScan=registerScannedCode;
@@ -94,11 +102,11 @@
    if(hits.length>1){toast('Código de barras associado a mais de um produto. Pesquise pelo código interno.');return;}
    const c=str(v);
    if(hits.length===1){
-     if(digits(c).length>=12&&emptyPlaceholder(db,str(hits[0].code),hits[0])){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
+     if(digits(c).length>=11&&emptyPlaceholder(db,str(hits[0].code),hits[0])){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
      acceptScannerReading(c,hits[0]);
      return;
    }
-   if(digits(c).length>=12){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
+   if(digits(c).length>=11){toast('Código de barras não vinculado. Pesquise pelo nome ou código interno.');return;}
    originalScan(v);
  };
  const card=document.createElement('div');
