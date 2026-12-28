@@ -64,7 +64,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:9px;borde
 <button class="primary" id="start">Iniciar leitor</button>
 <button class="secondary" id="stop">Parar</button>
 </div>
-<p class="muted">No celular, a câmera tenta reconhecer EAN/UPC/Code 128. Se o navegador não suportar leitura, use a digitação abaixo.</p>
+<p class="muted">A câmera conta uma leitura por produto enquanto o código continuar no quadro. Para ler outra unidade igual, afaste o código até a indicação PRONTO. Confira o total a cada sinal sonoro.</p><p id="scanGuide" class="muted" aria-live="polite">Leitor parado.</p>
 <div class="row">
 <input id="manualCode" inputmode="text" autocomplete="off" placeholder="🔎 Digite nome, EAN ou código interno">
 <button class="primary" id="readManual">🔎 Pesquisar</button> <button class="secondary" id="manualRegister">📦 Cadastrar código</button>
@@ -386,16 +386,35 @@ document.getElementById('cloudLoginBtn').onclick=async()=>{
 document.getElementById('cloudSyncBtn').onclick=syncCloud;
 document.getElementById('cloudLogoutBtn').onclick=()=>auth.signOut();
 
-let stream=null,detector=null,zxingReader=null,running=false,lastCode='',lastAt=0,scanBusy=false;
+let stream=null,detector=null,zxingReader=null,running=false,scanBusy=false;
+const scanLocks=new Set(); let scannerEmptySince=null, scannerEmptyFrames=0, scannerLastMiss=null;
+function setScanGuide(message){const el=document.getElementById('scanGuide');if(el&&el.textContent!==message)el.textContent=message;}
+function resetScanGate(){scanLocks.clear();scannerEmptySince=null;scannerEmptyFrames=0;scannerLastMiss=null;}
+function noteScannerSeen(){scannerEmptySince=null;scannerEmptyFrames=0;scannerLastMiss=null;}
+function noteScannerEmpty(now=Date.now()){
+ if(!running||!scanLocks.size)return;
+ if(scannerEmptySince===null||scannerLastMiss===null||now-scannerLastMiss>1500){scannerEmptySince=now;scannerEmptyFrames=1;}else scannerEmptyFrames++;
+ scannerLastMiss=now;
+ if(scannerEmptyFrames>=3&&now-scannerEmptySince>=1500){resetScanGate();setScanGuide('PRONTO: aponte para a próxima unidade.');}
+}
+function acceptScannerReading(code, resolvedProduct=null){
+ const c=String(code||'').trim(); if(!c)return false;
+ noteScannerSeen();
+ const p=resolvedProduct||findProduct(c), key=String(p?.code||c);
+ if(scanLocks.has(key))return false;
+ scanLocks.add(key); scanBeep(); addCount(key,p);
+ setScanGuide('Leitura registrada. Para outra unidade igual, retire o código da câmera até aparecer PRONTO.');
+ return true;
+}
 function scanBeep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const a=new C(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.09);setTimeout(()=>a.close(),180);}catch(e){}}
-function registerScannedCode(value){const c=String(value||'').trim(),now=Date.now();if(!c)return;if(c!==lastCode||now-lastAt>=1500){lastCode=c;lastAt=now;scanBeep();addCount(c);}}
+function registerScannedCode(value){acceptScannerReading(value);}
 async function stopScanner(message='Leitura parada.'){
  running=false; scanBusy=false;
  if(zxingReader){try{zxingReader.reset()}catch(e){}zxingReader=null}
  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
  const v=document.getElementById('video');
  try{v.pause()}catch(e){}
- v.srcObject=null;v.classList.add('hidden');lastCode='';lastAt=0;
+ v.srcObject=null;v.classList.add('hidden');resetScanGate();setScanGuide('Leitor parado.');
  if(message) toast(message);
 }
 document.getElementById('start').onclick=async()=>{
@@ -404,7 +423,7 @@ document.getElementById('start').onclick=async()=>{
  if(!navigator.mediaDevices?.getUserMedia)return toast('Câmera não disponível neste navegador.');
  try{
   const v=document.getElementById('video');v.classList.remove('hidden');
-  running=true;lastCode='';lastAt=0;
+  running=true;resetScanGate();setScanGuide('PRONTO: aponte para o código de uma unidade.');
   if('BarcodeDetector' in window){
    detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf']});
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
@@ -412,7 +431,7 @@ document.getElementById('start').onclick=async()=>{
   }else if(window.ZXing?.BrowserMultiFormatReader){
    zxingReader=new ZXing.BrowserMultiFormatReader();
    toast('Leitor compatível iniciado. Aponte para o código.');
-   Promise.resolve(zxingReader.decodeFromVideoDevice(undefined,v,(result)=>{if(running&&result)registerScannedCode(result.getText());})).catch(e=>stopScanner('Não foi possível abrir a câmera: '+(e.message||'permissão negada')));
+   Promise.resolve(zxingReader.decodeFromVideoDevice(undefined,v,(result,error)=>{if(!running)return;if(result)registerScannedCode(result.getText());else if(error&&(error.name==='NotFoundException'||error.constructor?.name==='NotFoundException'||(window.ZXing?.NotFoundException&&error instanceof window.ZXing.NotFoundException)))noteScannerEmpty();})).catch(e=>stopScanner('Não foi possível abrir a câmera: '+(e.message||'permissão negada')));
   }else{
    await stopScanner('Leitor de código indisponível. Use a pesquisa por nome ou código.');
   }
@@ -426,10 +445,8 @@ async function scan(){
   try{
    const a=await detector.detect(v);
    if(running&&a.length){
-    const c=String(a[0].rawValue||'').trim();const now=Date.now();
-    // Mesmo código precisa ficar fora do quadro por 1500 ms antes de contar de novo.
-    if(c&&(!(c===lastCode)||now-lastAt>=1500))registerScannedCode(c);
-   }
+    const c=String(a[0].rawValue||'').trim();if(c)registerScannedCode(c);
+   }else if(running){noteScannerEmpty();}
   }catch(e){} finally{scanBusy=false;}
  }
  if(running)requestAnimationFrame(scan);
@@ -439,7 +456,7 @@ window.addEventListener('pagehide',()=>{if(running)stopScanner('');});
 window.addEventListener('online',()=>{updateNetStatus();if(cloudUser){setCloudMsg('Internet voltou. Sincronizando automaticamente...');syncCloud();}});
 window.addEventListener('offline',()=>{markPending(true);setCloudMsg('Sem internet. Modo offline ativo: a contagem continua normalmente.');});
 updateNetStatus();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-7').catch(()=>{});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-8').catch(()=>{});}
 refresh();
 </script>
 </body></html>
