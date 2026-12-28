@@ -246,7 +246,7 @@ function clearReadings(){
 function showCurrent(p,q){
  const c=document.getElementById('current');c.classList.remove('hidden');
  const unknown = !db.products[p.code] || p.name==='Produto não cadastrado';
- c.innerHTML='<b style="font-size:18px">'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+'</span>'+
+ c.innerHTML='<b style="font-size:18px">'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+'</span><br><span class="muted">Código de barras: '+escapeHtml(window.AlterdataBarcodes?.barcodeLabel(p)||'Não vinculado')+'</span>'+
  '<div style="font-size:32px;font-weight:800;margin:8px 0">'+q+' <span style="font-size:14px;font-weight:400">unidade(s)</span></div>'+
  '<div class="row"><button class="secondary" id="minusQty">➖ 1</button><button class="primary" id="plusQty">➕ 1</button></div>'+
  '<div class="row" style="margin-top:8px"><input id="editQty" type="number" min="0" step="1" value="'+q+'"><button class="secondary" id="saveQty">✏️ Corrigir quantidade</button></div>'+
@@ -301,14 +301,15 @@ function renderSearchResults(results){
    return;
  }
  box.classList.remove('hidden');
- box.innerHTML=results.map((p,i)=>'<button class="secondary" data-search-code="'+escapeHtml(p.code)+'" style="display:block;width:100%;text-align:left;margin-bottom:6px"><b>'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+' • Alterdata: '+escapeHtml(p.altCode||'—')+'</span></button>').join('');
+ box.innerHTML=results.map((p,i)=>'<button class="secondary" data-search-code="'+escapeHtml(p.code)+'" style="display:block;width:100%;text-align:left;margin-bottom:6px"><b>'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+' • Código de barras: '+escapeHtml(window.AlterdataBarcodes?.barcodeLabel(p)||'Não vinculado')+'</span></button>').join('');
  box.querySelectorAll('[data-search-code]').forEach(b=>b.onclick=()=>{const p=product(b.getAttribute('data-search-code')); showCurrent(p,db.counts[p.code]||0); box.classList.add('hidden'); document.getElementById('manualCode').value='';});
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
 function renderProductTable(filter=''){
   const q=String(filter||'').trim().toLowerCase();
-  const arr=Object.values(db.products).filter(p=>!q || String(p.name||'').toLowerCase().includes(q) || String(p.code||'').toLowerCase().includes(q) || String(p.altCode||'').toLowerCase().includes(q));
-  document.getElementById('productTable').innerHTML=arr.map(p=>'<div style="padding:10px 0;border-bottom:1px solid #eee"><b>'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+' • Alterdata: '+escapeHtml(p.altCode||'—')+' • '+escapeHtml(p.unit||'—')+'</span><div class="row" style="margin-top:7px"><button class="secondary" data-edit-code="'+escapeHtml(p.code)+'">✏️ Alterar</button><button class="danger" data-delete-code="'+escapeHtml(p.code)+'">🗑️ Excluir</button></div></div>').join('')||'<div class="empty">Nenhum produto encontrado.</div>';
+  const barcodeMatches=new Set(q&&window.AlterdataBarcodes?window.AlterdataBarcodes.exact(q).map(p=>p.code):[]);
+  const arr=Object.values(db.products).filter(p=>!q || barcodeMatches.has(p.code) || String(p.name||'').toLowerCase().includes(q) || String(p.code||'').toLowerCase().includes(q) || String(p.altCode||'').toLowerCase().includes(q));
+  document.getElementById('productTable').innerHTML=arr.map(p=>'<div style="padding:10px 0;border-bottom:1px solid #eee"><b>'+escapeHtml(p.name)+'</b><br><span class="muted">Código: '+escapeHtml(p.code)+' • Barras: '+escapeHtml(window.AlterdataBarcodes?.barcodeLabel(p)||'Não vinculado')+' • '+escapeHtml(p.unit||'—')+'</span><div class="row" style="margin-top:7px"><button class="secondary" data-edit-code="'+escapeHtml(p.code)+'">✏️ Alterar</button><button class="danger" data-delete-code="'+escapeHtml(p.code)+'">🗑️ Excluir</button></div></div>').join('')||'<div class="empty">Nenhum produto encontrado.</div>';
   document.querySelectorAll('[data-edit-code]').forEach(b=>b.onclick=()=>editProduct(b.getAttribute('data-edit-code')));
   document.querySelectorAll('[data-delete-code]').forEach(b=>b.onclick=()=>deleteProduct(b.getAttribute('data-delete-code')));
 }
@@ -456,7 +457,7 @@ window.addEventListener('pagehide',()=>{if(running)stopScanner('');});
 window.addEventListener('online',()=>{updateNetStatus();if(cloudUser){setCloudMsg('Internet voltou. Sincronizando automaticamente...');syncCloud();}});
 window.addEventListener('offline',()=>{markPending(true);setCloudMsg('Sem internet. Modo offline ativo: a contagem continua normalmente.');});
 updateNetStatus();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-8').catch(()=>{});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-9').catch(()=>{});}
 refresh();
 </script>
 </body></html>
