@@ -439,7 +439,8 @@ window.addEventListener('pagehide',()=>{if(running)stopScanner('');});
 window.addEventListener('online',()=>{updateNetStatus();if(cloudUser){setCloudMsg('Internet voltou. Sincronizando automaticamente...');syncCloud();}});
 window.addEventListener('offline',()=>{markPending(true);setCloudMsg('Sem internet. Modo offline ativo: a contagem continua normalmente.');});
 updateNetStatus();
-if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-6').catch(()=>{});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js?v=14-atualizado-7').catch(()=>{});}
 refresh();
 </script>
 </body></html>
+
