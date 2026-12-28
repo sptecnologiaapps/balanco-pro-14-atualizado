@@ -54,6 +54,8 @@
   function fuzzyMatches(query){
     const q=norm(query);
     if(!q||typeof db==='undefined'||!db.products)return [];
+    const api=window.AlterdataBarcodes;
+    if(api){const d=api.digits(query);const exact=api.exact(query);if(exact.length)return exact.map(p=>({p,score:100}));if(d&&d.length>=12)return [];}
     const qTokens=q.split(' ').filter(t=>t.length>=2);
 
     return Object.values(db.products).map(p=>{
@@ -219,3 +221,4 @@
     if(install()||attempts>40)clearInterval(timer);
   },100);
 })();
+
