@@ -50,6 +50,7 @@
     catch(e){msg.textContent='Não foi possível ler o arquivo.';return;}
 
     const lines=text.split(/\n/);
+    if(lines.some(line=>line.replace(/\r$/,'').length===180)){msg.textContent='Este TXT contém códigos de barras. Use Vincular códigos de barras do Alterdata, abaixo. Nenhum produto foi alterado.';return;}
     const seen=new Map();
     let valid=0, duplicates=0, conflicts=0, archived=0, activeUpdated=0, created=0, ignored=0, withStock=0;
 
@@ -145,3 +146,4 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);
   else install();
 })();
+
